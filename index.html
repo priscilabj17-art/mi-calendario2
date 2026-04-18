@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Calendario</title>
+
+<style>
+body{
+  margin:0;
+  font-family:sans-serif;
+  background:#f7f7f9;
+  overflow:hidden;
+}
+
+/* CONTENEDOR CENTRADO */
+.main{
+  height:100vh;
+  display:flex;
+  align-items:center;
+}
+
+/* TIRA */
+.container{
+  display:flex;
+  overflow-x:auto;
+  padding:10px;
+}
+
+/* DÍA */
+.day{
+  min-width:70px;
+  margin:6px;
+  padding:10px;
+  border-radius:14px;
+  background:#e8f0fe;
+  text-align:center;
+  flex-shrink:0;
+}
+
+/* HOY */
+.today{
+  background:#c7e0ff;
+  transform:scale(1.1);
+}
+
+/* NOTA */
+.note{
+  font-size:10px;
+  margin-top:4px;
+  opacity:0.7;
+}
+
+/* VISTA DETALLE */
+.detail{
+  position:fixed;
+  inset:0;
+  background:#fff;
+  padding:20px;
+  display:none;
+  overflow-y:auto;
+}
+
+/* EDITABLE */
+.editable{
+  margin:8px 0;
+  padding:8px;
+  border-radius:8px;
+  background:#f0f0f3;
+}
+
+.editable:focus{
+  outline:none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="mainView" class="main">
+  <div class="container" id="days"></div>
+</div>
+
+<div id="detailView" class="detail">
+  <h2 id="title"></h2>
+  <div id="tasks"></div>
+</div>
+
+<script>
+let selected = null;
+
+function getMonthColor(month){
+  const colors = [
+    "#fde2e2","#fdebd0","#fff1c1","#e2f0cb",
+    "#d0f0f7","#e0e7ff","#f3e0ff","#ffe0f0",
+    "#e8f8f5","#fef9e7","#f4ecf7","#fde2ff"
+  ];
+  return colors[month];
+}
+
+function generate(){
+  const container = document.getElementById("days");
+  container.innerHTML="";
+  let today = new Date();
+
+  for(let i=-30;i<60;i++){
+    let d = new Date();
+    d.setDate(today.getDate()+i);
+
+    let key = d.toDateString();
+    let note = localStorage.getItem("note-"+key)||"";
+
+    let div = document.createElement("div");
+    div.className="day";
+    div.style.background = getMonthColor(d.getMonth());
+
+    if(i===0) div.classList.add("today");
+
+    div.innerHTML = `
+      <div>${d.toLocaleDateString('es',{weekday:'short'})}</div>
+      <div>${d.getDate()}</div>
+      <div class="note">${note}</div>
+    `;
+
+    div.onclick = ()=>openDay(d);
+    div.ondblclick = ()=>editNote(key);
+
+    container.appendChild(div);
+  }
+}
+
+function editNote(key){
+  let text = prompt("Escribe algo breve:");
+  localStorage.setItem("note-"+key,text);
+  generate();
+}
+
+function openDay(date){
+  selected = date.toDateString();
+
+  document.getElementById("mainView").style.display="none";
+  document.getElementById("detailView").style.display="block";
+
+  document.getElementById("title").innerText =
+    date.toLocaleDateString('es',{weekday:'long', day:'numeric'});
+
+  loadTasks();
+}
+
+function loadTasks(){
+  let container = document.getElementById("tasks");
+  container.innerHTML="";
+
+  let data = JSON.parse(localStorage.getItem(selected)) || [];
+
+  data.forEach((t,i)=>{
+    let div = document.createElement("div");
+    div.className="editable";
+    div.contentEditable=true;
+    div.innerText = t.text;
+
+    div.oninput = ()=>{
+      data[i].text = div.innerText;
+      localStorage.setItem(selected, JSON.stringify(data));
+    };
+
+    container.appendChild(div);
+  });
+
+  // línea nueva para escribir
+  let newDiv = document.createElement("div");
+  newDiv.className="editable";
+  newDiv.contentEditable=true;
+  newDiv.innerText="";
+
+  newDiv.oninput = ()=>{
+    let data = JSON.parse(localStorage.getItem(selected)) || [];
+    data.push({text:newDiv.innerText});
+    localStorage.setItem(selected, JSON.stringify(data));
+    loadTasks();
+  };
+
+  container.appendChild(newDiv);
+}
+
+/* gesto volver */
+let startX=0;
+
+document.addEventListener("touchstart",e=>{
+  startX = e.touches[0].clientX;
+});
+
+document.addEventListener("touchend",e=>{
+  let endX = e.changedTouches[0].clientX;
+
+  if(startX>window.innerWidth-50 && endX<startX-50){
+    goBack();
+  }
+});
+
+function goBack(){
+  document.getElementById("detailView").style.display="none";
+  document.getElementById("mainView").style.display="flex";
+}
+
+generate();
+</script>
+
+</body>
+</html>
